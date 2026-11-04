@@ -90,6 +90,20 @@ romfs/gfx/        # generated .t3x, embedded into the .3dsx
 build/            # objects + generated headers (lenny.h, ...)
 ```
 
+# Generate gfx images from files
+102 × 42 pixels tile sheet
+each tile is 34 x 21
+when scaling the image down use interpolation: none
+the order of the frames 
+
+|  |  |  |
+| --- | --- | --- |
+| 5 | 4 | 3 |
+| 2 | 1 | 0 |
+
+
+note: the gif has more frames duplicating the animation cycle
+
 ## Repo hygiene (optional)
 
 `build/`, the generated `romfs/gfx/*.t3x`, and the `*.3dsx` / `*.elf` / `*.smdh`
