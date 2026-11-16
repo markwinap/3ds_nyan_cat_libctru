@@ -2,12 +2,18 @@
 .SUFFIXES:
 #---------------------------------------------------------------------------------
 
+# The `docker` goals build inside the devkitpro/devkitarm image, so they do
+# not need a local toolchain; skip the check (and the include) for them.
 ifeq ($(strip $(DEVKITARM)),)
+ifeq ($(filter docker%,$(MAKECMDGOALS)),)
 $(error "Please set DEVKITARM in your environment. export DEVKITARM=<path to>devkitARM")
+endif
 endif
 
 TOPDIR ?= $(CURDIR)
+ifneq ($(strip $(DEVKITARM)),)
 include $(DEVKITARM)/3ds_rules
+endif
 
 #---------------------------------------------------------------------------------
 # TARGET is the name of the output
@@ -158,7 +164,7 @@ ifneq ($(ROMFS),)
 	export _3DSXFLAGS += --romfs=$(CURDIR)/$(ROMFS)
 endif
 
-.PHONY: all clean shot
+.PHONY: all clean shot docker
 
 #---------------------------------------------------------------------------------
 all: $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
@@ -199,6 +205,26 @@ shot:
 	fi; \
 	cp -p "$$latest" "$(SHOTS)/"; \
 	echo "copied $(SHOTDIR)/$$(basename $$latest) -> $(SHOTS)/"
+
+#---------------------------------------------------------------------------------
+# docker: build the .3dsx inside the devkitpro/devkitarm image on whichever
+# docker context is active (`docker context ls`; `docker context use
+# remote-server` builds on the remote daemon). The source is uploaded to the
+# daemon as the build context and the artifacts are copied back with
+# `docker cp` — a bind mount would point at the *daemon's* filesystem, which
+# is not this folder when the context is remote.
+#---------------------------------------------------------------------------------
+DOCKER_IMAGE	?= $(TARGET)
+DOCKER_ARTIFACTS	:= $(TARGET).3dsx $(TARGET).smdh $(TARGET).elf
+
+docker:
+	docker build --build-arg PROJECT_DIR=$(TARGET) --tag $(DOCKER_IMAGE) .
+	@id=$$(docker create $(DOCKER_IMAGE)); \
+	for f in $(DOCKER_ARTIFACTS); do \
+		docker cp "$$id:/$(TARGET)/$$f" . || { docker rm "$$id"; exit 1; }; \
+	done; \
+	docker rm "$$id"; \
+	echo "docker build done -> $(DOCKER_ARTIFACTS)"
 
 #---------------------------------------------------------------------------------
 $(GFXBUILD)/%.t3x	$(BUILD)/%.h	:	%.t3s

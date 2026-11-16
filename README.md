@@ -61,6 +61,23 @@ The `Makefile` embeds `romfs/` into the `.3dsx` and regenerates `romfs/gfx/*.t3x
 from `gfx/*.t3s` via `tex3ds` (see `AGENTS.md` "Asset pipeline" for the
 internals).
 
+### Build with Docker (no local toolchain)
+
+The whole build can run inside the official `devkitpro/devkitarm` image
+(devkitARM + the `3ds-dev` group: libctru, citro3d, citro2d, tex3ds), on
+whichever docker context is active — including a remote daemon:
+
+```sh
+docker context use remote-server   # optional: build on the remote machine
+make docker                        # builds the image, copies .3dsx/.smdh/.elf back
+```
+
+`make docker` runs `docker build` against `Dockerfile` — the sources are
+uploaded to the daemon as the build context (`.dockerignore` keeps it small)
+and the artifacts are copied back out with `docker cp`. No bind mounts are
+used: on a remote context they would name paths on the *daemon's* machine, not
+your checkout. `make docker` works even without devkitPro installed locally.
+
 ## Run
 
 - **Real hardware:** copy `3ds_nyan_cat_libctru.3dsx` (and the matching
@@ -160,12 +177,41 @@ screenshot also hands back the exact numeric state.
 
 ```
 source/main.cpp   # the whole program
-Makefile          # devkitPro 3DS build (TARGET = folder name) + `make shot`
+Makefile          # devkitPro 3DS build (TARGET = folder name) + `make shot` + `make docker`
+Dockerfile        # devkitpro/devkitarm build image used by `make docker`
+.dockerignore     # keeps the (SSH-uploaded) build context small
 gfx/              # source art + .t3s descriptors (input to tex3ds)
 romfs/gfx/        # generated .t3x, embedded into the .3dsx
 build/            # objects + generated headers (lenny.h, ...)
 shots/            # emulator screenshots copied here by `make shot`
+files/            # scraped nyan.cat assets + per-cat JSON sidecars (see below)
+tools/            # scrape_nyan.py + SCRAPE_PLAN.md (not part of the .3dsx build)
+font/             # Silkscreen TTFs + license (not yet wired into the build)
 ```
+
+## Scrape nyan.cat metadata
+
+`tools/scrape_nyan.py` (Python 3 standard library only, no pip installs) pulls
+every cat on nyan.cat into `files/`: the GIF, MP3 and OGG, the sidebar thumb,
+and a JSON sidecar with the cat's effective palette and measured asset facts.
+
+```sh
+python3 tools/scrape_nyan.py              # all 36 cats
+python3 tools/scrape_nyan.py --cats gb,zombie
+python3 tools/scrape_nyan.py --dry-run    # metadata to stdout, writes nothing
+python3 tools/scrape_nyan.py --no-audio   # skip mp3/ogg downloads
+python3 tools/scrape_nyan.py --force      # re-download existing assets
+```
+
+Colours are a CSS cascade, not one file: `/style/base2.css` holds the defaults
+and `/style/<cat>.css` holds only the overrides, so each colour in
+`files/<cat>.json` records which stylesheet it came from. `files/index.json` is
+the catalog of all 36 cats plus the shared defaults. The sidecar also carries
+GIF canvas size, frame count, frame delays, animation cycle, transparency, and
+MP3 duration and bitrate — the inputs for the tilesheet numbers below.
+
+`tools/SCRAPE_PLAN.md` documents the site model, the sidecar schema, and why
+the older hand-written `files/<cat>.md` notes were replaced by JSON.
 
 # Generate gfx images from files
 102 × 42 pixels tile sheet
@@ -181,8 +227,19 @@ the order of the frames
 
 note: the gif has more frames duplicating the animation cycle
 
-## Repo hygiene (optional)
+## Repo hygiene
 
-`build/`, the generated `romfs/gfx/*.t3x`, and the `*.3dsx` / `*.elf` / `*.smdh`
-outputs are build artifacts and are currently committed. Consider adding them to
-`.gitignore` so the repo tracks only sources and assets.
+`.gitignore` currently excludes `build/`, `files/`, `__pycache__/`, `*.lst`,
+`.opencode`, `.DS_Store` and `.zvec-grep`. The generated `romfs/gfx/*.t3x` and
+the `*.3dsx` / `.elf` / `.smdh` outputs are still committed; `make clean`
+deletes `romfs/gfx/`, so a `git status` right after it shows those `.t3x` as
+deleted — that is expected.
+
+Because the rule is the whole `files/` directory, the scraped assets and the
+JSON sidecars are **not** tracked: a fresh clone gets only the four cats that
+were committed before the rule (`gb`, `original`, `technyancolor`, `zombie`),
+and no `files/*.json` at all. Re-create them with
+`python3 tools/scrape_nyan.py`. To track the small, hand-reviewable part of the
+scrape instead, narrow the rule to the regenerable bulk — see
+`tools/SCRAPE_PLAN.md` §5 for the measured sizes (MP3 ~99 MB, OGG ~70 MB,
+GIF 1.7 MB, JSON 164 KB).

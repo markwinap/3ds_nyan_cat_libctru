@@ -53,9 +53,12 @@ zg index --embedding local/potion-code-16m-v2 --device metal \
 ```
 
 The globs keep generated/binary artifacts out of the index (see "Repo hygiene"
-and "Asset pipeline"); the index currently covers 53 files — source, docs,
-`tools/`, and the `files/*.json` sidecars. `.zvec-grep/` is local tool state —
-do not commit it.
+and "Asset pipeline"); the index currently covers 13 files — source, docs,
+`tools/`, `Dockerfile` and the `.t3s` descriptors. `zg` honours `.gitignore`, so
+the blanket `files/` rule keeps every `files/*.json` sidecar **out** of the
+index: ask it about palettes or asset facts and it will not find them — read
+`files/index.json` or `zg query --rg` instead. `.zvec-grep/` is local tool state
+— do not commit it.
 
 ## Codebase shape
 
@@ -67,6 +70,10 @@ do not commit it.
   metadata in `files/*.json` and `files/index.json`; `tools/SCRAPE_PLAN.md`
   explains the site model and why the old `files/<cat>.md` notes were replaced.
   The scraper is not part of the `.3dsx` build.
+- `Dockerfile` + `.dockerignore` + the `docker` Makefile target build inside
+  the `devkitpro/devkitarm` image on the *active docker context*; artifacts
+  come back via `docker create` + `docker cp` (bind mounts would name paths
+  on a remote daemon's filesystem, not this checkout).
 
 ## Building in the agent sandbox
 
@@ -174,16 +181,20 @@ which is why the offsets are clamped (see gotcha 3).
 
 Do not commit build artifacts unless asked. `make clean` deletes `romfs/gfx/`,
 so a `git status` after `make clean` shows those generated `.t3x` as deleted —
-that is expected. (The `.gitignore` suggestion is in `README.md` "Repo hygiene".)
+that is expected. `.gitignore` currently ignores the whole `files/` directory,
+so the scraped GIFs and JSON sidecars are **not** tracked; only the four cats
+committed before that rule are (as tracked-but-ignored files). Regenerate the
+rest with `python3 tools/scrape_nyan.py`. Details and the size trade-off are in
+`tools/SCRAPE_PLAN.md` §5.
 
 ## Suggested follow-ups (not yet done)
 
 - Wire up or delete the unused `gfx/stars.*` asset.
-- Decide the scraped-audio question deliberately: `files/*.mp3`, `files/*.ogg`
-  and `files/thumb_*.gif` are now ignored, but `gb/original/technyancolor/zombie`
-  MP3s were tracked *before* that rule, so git still tracks them. Either
-  `git rm --cached` those four, or drop the rule and commit ~170 MB of
-  regenerable audio. (See `tools/SCRAPE_PLAN.md` §5.)
+- Decide the `files/` ignore scope deliberately. The blanket `files/` rule also
+  hides the JSON sidecars and `files/index.json`, which are project data, not
+  build output; narrowing it to `files/*.mp3`, `files/*.ogg` and
+  `files/thumb_*.gif` tracks ~1.9 MB and ignores ~169 MB. (See
+  `tools/SCRAPE_PLAN.md` §5.)
 - Still not ignored: `romfs/gfx/*.t3x` (generated) and the tracked
   `*.3dsx/.elf/.smdh` outputs.
 - The hold-keys advance offsets every frame; consider driving them from `dt` or

@@ -231,17 +231,35 @@ transparent, cycle 6). The MP3 reader matches `afinfo` exactly on `original`
 
 ## 5. Repo hygiene (measured after the first full run)
 
-The full scrape makes `files/` **172 MB**: MP3s ~99 MB, OGGs ~70 MB, GIFs 1.7 MB,
+The full scrape makes `files/` **171 MB**: MP3s ~99 MB, OGGs ~70 MB, GIFs 1.7 MB,
 JSON 164 KB. Audio is never shipped in the `.3dsx` and is fully regenerable with
-this script, so `.gitignore` now excludes `files/*.mp3`, `files/*.ogg` and
-`files/thumb_*.gif`. The GIFs and JSON stay tracked — they are the small,
-hand-useful part.
+this script.
 
-Note that `files/gb.mp3`, `files/original.mp3`, `files/technyancolor.mp3` and
-`files/zombie.mp3` were **already tracked** before this rule existed, so git
-keeps tracking them (they now show as tracked-but-ignored). Decide deliberately:
-`git rm --cached` them to make the repo consistent, or drop the rule and commit
-~170 MB of regenerable audio. Do not leave it ambiguous.
+The committed `.gitignore` rule is currently the blanket **`files/`**, which
+ignores *everything* the scrape produces — including the 33 JSON sidecars,
+`files/index.json` and the 32 new GIFs. Only the four cats that were tracked
+before the rule (`gb`, `original`, `technyancolor`, `zombie`) remain in version
+control, as tracked-but-ignored files. Consequences to be aware of:
+
+- A fresh clone has **no** `files/*.json` and 4 of 36 GIFs; the metadata only
+  exists after re-running the scraper.
+- Sidecar changes are invisible to `git diff`, so palette regressions cannot be
+  reviewed in a commit.
+
+If the intent is to keep the small, hand-reviewable part of the scrape, narrow
+the rule to the regenerable bulk instead:
+
+```gitignore
+files/*.mp3
+files/*.ogg
+files/thumb_*.gif
+```
+
+That tracks ~1.9 MB of GIF + JSON and ignores ~169 MB of audio. The four
+pre-existing MP3s stay tracked either way (git keeps tracking files already in
+the index); `git rm --cached` them if the goal is a small repo. Either choice is
+defensible — do not leave the blanket rule while treating the sidecars as
+project data.
 
 ## 6. Deliberate non-goals
 

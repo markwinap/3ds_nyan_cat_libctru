@@ -1,0 +1,27 @@
+# Keep the build context small — with a remote context it is uploaded to the
+# daemon over SSH on every build.
+
+# VCS / local tool state
+.git
+.zvec-grep
+.opencode
+
+# Host build outputs (the container rebuilds everything from sources)
+build
+romfs/gfx
+*.3dsx
+*.elf
+*.smdh
+*.lst
+*.map
+
+# Not inputs to the .3dsx build
+files
+font
+shots
+__pycache__
+.DS_Store
+
+# Docker's own files
+Dockerfile
+.dockerignore
