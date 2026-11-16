@@ -19,7 +19,9 @@ Written by KonPet.
 ## Requirements
 
 - A New 3DS/3DS with the Homebrew Launcher (for real hardware), **or** a 3DS
-  emulator with a 3D slider (Citra / Lime3DS / melonDS).
+  emulator where you can raise the 3D slider — use **Azahar** (the maintained
+  Citra successor; see "Testing on an emulator" below). Avoid the defunct Citra
+  and melonDS (melonDS is a DS emulator and can't boot `.3dsx`).
 - [devkitPro](https://devkitpro.org/) with the `3ds-dev` package (provides
   `devkitARM`, `libctru`, `citro3d`, `citro2d`, and `tex3ds`).
 
@@ -64,8 +66,9 @@ internals).
 - **Real hardware:** copy `3ds_nyan_cat_libctru.3dsx` (and the matching
   `.smdh` for the icon/title) into a folder under `/3ds/` on the SD card and
   launch it from the Homebrew Launcher. Raise the 3D slider to see depth.
-- **Emulator:** load the `.3dsx`. The parallax only takes effect when the
-  emulator's 3D slider is above zero.
+- **Emulator:** load the `.3dsx` in Azahar. The parallax only takes effect when
+  the emulator's 3D slider — Azahar's **Depth** setting, `Ctrl++` — is above
+  zero and a stereoscopic mode is on (see "Testing on an emulator").
 
 ## Controls
 
@@ -80,14 +83,88 @@ internals).
 
 The bottom screen shows `slider | offsetUpper | offsetLower`.
 
+## Testing on an emulator (screenshots as feedback)
+
+Use **Azahar** — the actively maintained successor to Citra (Citra was shut down
+in 2024; melonDS is a DS emulator and cannot boot `.3dsx`).
+
+### Install (macOS)
+
+There is no Homebrew cask. Download a build from the
+[Releases](https://github.com/azahar-emu/azahar/releases) page:
+
+- `macos-universal` (any Mac), or `macos-arm64` (Apple Silicon) / `macos-x86_64`
+  (Intel). Requires macOS 13.4+.
+
+Unzip and move `Azahar.app` to `/Applications`. The build is ad-hoc signed (not
+notarised), so on first launch right-click → **Open**, or clear the quarantine
+flag: `xattr -dr com.apple.quarantine /Applications/Azahar.app`.
+
+### Turn the 3D slider up (Azahar calls it *Depth*)
+
+Azahar has no slider widget — the value `osGet3DSliderState()` returns is the
+**Depth** setting, and it ships at **0%**, so a fresh install shows this demo
+with no parallax at all. Set both of these in
+*Emulation → Configure… → Enhancements → Stereoscopy*:
+
+| Control | Set to | Why |
+| --- | --- | --- |
+| Stereoscopic 3D Mode | **Side by Side** (or Anaglyph) | `Off` renders one eye only |
+| Depth | **100%** | slider state = Depth / 100 |
+
+Hotkeys: `Ctrl+3` toggles stereoscopic 3D, `Ctrl++` / `Ctrl+-` step Depth in 5%
+increments. The same values live as `render_3d` and `factor_3d` in the
+`[Layout]` section of `~/Library/Application Support/Azahar/config/qt-config.ini`
+(both default to `0`).
+
+### Capture a screenshot
+
+1. *File → Load File* → `3ds_nyan_cat_libctru.3dsx`.
+2. Raise Depth and pick a 3D mode as above — at Depth 0 there is no parallax
+   (see `AGENTS.md` gotcha 1).
+3. *Tools → Capture Screenshot* (default hotkey `Ctrl+P`). It unpauses for one
+   frame and writes a PNG of the whole layout; in *Side by Side* that is the
+   left and right eye next to each other, which is exactly what you want when
+   reviewing depth in a flat image.
+4. Screenshots are written to
+   `~/Library/Application Support/Azahar/screenshots/` as
+   `<title>_<dd.MM.yy_hh.mm.ss.z>.png`. Pick another folder under
+   *Configure… → General → Screenshot Directory*.
+5. Pull the newest one into the repo for review:
+
+```sh
+make shot                       # newest PNG -> ./shots/
+make shot SHOTDIR=/some/other   # different emulator screenshot folder
+```
+
+The bottom screen already prints `slider | offsetUpper | offsetLower`, so a
+screenshot also hands back the exact numeric state.
+
+### Optional / advanced
+
+- Scripted capture without touching the GUI: the running emulator answers a UDP
+  RPC on port **45987** (`TakeScreenshot` / `ReadScreenshot`, including a raw
+  per-eye RGB mode). The server is **off** by default and its checkbox is hidden
+  in the GUI — set `enable_rpc_server=true` in the `[Debugging]` section of
+  `qt-config.ini` and restart. Client helper:
+  [`dist/scripting/AzaharRPC.py`](https://github.com/azahar-emu/azahar/blob/master/dist/scripting/AzaharRPC.py)
+  (in the repo, not inside the macOS `.app`). Needs the GPU renderer — software
+  rendering answers `Unsupported`.
+- The headless framebuffer dump (`citra-cli run --raw-layers`) was **removed**
+  in Azahar. The GUI binary still has `--dump-video <file>` (records playback).
+- A single shot at Depth 0 shows layout/animation but not depth. To see the
+  parallax in one image without 3D, add a debug mode that draws the left eye on
+  the top screen and the right eye on the bottom.
+
 ## Project layout
 
 ```
 source/main.cpp   # the whole program
-Makefile          # devkitPro 3DS build (TARGET = folder name)
+Makefile          # devkitPro 3DS build (TARGET = folder name) + `make shot`
 gfx/              # source art + .t3s descriptors (input to tex3ds)
 romfs/gfx/        # generated .t3x, embedded into the .3dsx
 build/            # objects + generated headers (lenny.h, ...)
+shots/            # emulator screenshots copied here by `make shot`
 ```
 
 # Generate gfx images from files

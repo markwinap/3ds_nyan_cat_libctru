@@ -1,3 +1,6 @@
 .DS_Store
 .zvec-grep
 build
+*.lst
+.opencode
+.gitignore

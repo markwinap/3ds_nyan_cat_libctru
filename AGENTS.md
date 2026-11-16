@@ -95,6 +95,12 @@ There is **no automated test suite**. Validate by:
 2. Manual run on real hardware or an emulator with a 3D slider (emulator names
    are in `README.md`). The agent cannot run an emulator, so on-screen 3D
    fusion must be verified by the user.
+3. When a screenshot is the feedback, check the emulator settings before the
+   code: Azahar ships with its 3D slider — the **Depth** setting, `factor_3d` —
+   at **0**, so `osGet3DSliderState()` reads 0 and no parallax is visible no
+   matter what `main.cpp` does. `make shot` copies the newest emulator PNG from
+   `~/Library/Application Support/Azahar/screenshots/` into `shots/`, which the
+   agent can then read directly.
 
 ## Makefile quirks
 

@@ -158,7 +158,7 @@ ifneq ($(ROMFS),)
 	export _3DSXFLAGS += --romfs=$(CURDIR)/$(ROMFS)
 endif
 
-.PHONY: all clean
+.PHONY: all clean shot
 
 #---------------------------------------------------------------------------------
 all: $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
@@ -180,7 +180,25 @@ endif
 #---------------------------------------------------------------------------------
 clean:
 	@echo clean ...
-	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD)
+	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(TARGET).lst $(GFXBUILD)
+
+#---------------------------------------------------------------------------------
+# shot: copy the newest emulator screenshot into ./shots/ so it can be reviewed.
+# SHOTDIR overrides where the emulator writes its PNGs.
+#---------------------------------------------------------------------------------
+SHOTDIR	?= $(HOME)/Library/Application Support/Azahar/screenshots
+SHOTS	:= shots
+
+shot:
+	@mkdir -p $(SHOTS)
+	@latest=$$(ls -t "$(SHOTDIR)"/*.png 2>/dev/null | head -n 1); \
+	if [ -z "$$latest" ]; then \
+		echo "no screenshots found in $(SHOTDIR)"; \
+		echo "capture one in Azahar: Tools -> Capture Screenshot (Ctrl+P)"; \
+		exit 1; \
+	fi; \
+	cp -p "$$latest" "$(SHOTS)/"; \
+	echo "copied $(SHOTDIR)/$$(basename $$latest) -> $(SHOTS)/"
 
 #---------------------------------------------------------------------------------
 $(GFXBUILD)/%.t3x	$(BUILD)/%.h	:	%.t3s
