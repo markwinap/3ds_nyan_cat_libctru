@@ -4,3 +4,7 @@ build
 *.lst
 .opencode
 .gitignore
+
+
+files/
+__pycache__/

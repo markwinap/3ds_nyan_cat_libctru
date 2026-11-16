@@ -53,8 +53,9 @@ zg index --embedding local/potion-code-16m-v2 --device metal \
 ```
 
 The globs keep generated/binary artifacts out of the index (see "Repo hygiene"
-and "Asset pipeline"); the index currently covers 8 source/doc files.
-`.zvec-grep/` is local tool state — do not commit it.
+and "Asset pipeline"); the index currently covers 53 files — source, docs,
+`tools/`, and the `files/*.json` sidecars. `.zvec-grep/` is local tool state —
+do not commit it.
 
 ## Codebase shape
 
@@ -62,6 +63,10 @@ and "Asset pipeline"); the index currently covers 8 source/doc files.
 - Standard: C++ (`-std=gnu++11`), built with `-Wall -O2`.
 - Derived from the citro2d "3d" example (the `C2D_CreateScreenTarget`
   left/right eye + `osGet3DSliderState()` parallax pattern).
+- `tools/scrape_nyan.py` (Python 3 stdlib only) regenerates the nyan.cat
+  metadata in `files/*.json` and `files/index.json`; `tools/SCRAPE_PLAN.md`
+  explains the site model and why the old `files/<cat>.md` notes were replaced.
+  The scraper is not part of the `.3dsx` build.
 
 ## Building in the agent sandbox
 
@@ -174,7 +179,12 @@ that is expected. (The `.gitignore` suggestion is in `README.md` "Repo hygiene".
 ## Suggested follow-ups (not yet done)
 
 - Wire up or delete the unused `gfx/stars.*` asset.
-- Add a `.gitignore` for `build/`, `romfs/gfx/*.t3x`, and the `*.3dsx/.elf/.smdh`
-  outputs.
+- Decide the scraped-audio question deliberately: `files/*.mp3`, `files/*.ogg`
+  and `files/thumb_*.gif` are now ignored, but `gb/original/technyancolor/zombie`
+  MP3s were tracked *before* that rule, so git still tracks them. Either
+  `git rm --cached` those four, or drop the rule and commit ~170 MB of
+  regenerable audio. (See `tools/SCRAPE_PLAN.md` §5.)
+- Still not ignored: `romfs/gfx/*.t3x` (generated) and the tracked
+  `*.3dsx/.elf/.smdh` outputs.
 - The hold-keys advance offsets every frame; consider driving them from `dt` or
   responding only to taps for finer control.
